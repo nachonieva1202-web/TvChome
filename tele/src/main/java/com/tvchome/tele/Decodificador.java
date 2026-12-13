@@ -14,10 +14,7 @@ final class Decodificador {
     private volatile boolean seguir = true;
 
     Decodificador(Surface superficie, int ancho, int alto) throws IOException {
-        codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
-        codec.configure(MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, ancho, alto),
-                superficie, null, 0);
-        codec.start();
+        codec = abrir(superficie, ancho, alto);
         salida = new Thread(() -> {
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             try {
@@ -30,6 +27,32 @@ final class Decodificador {
             }
         }, "salida-video");
         salida.start();
+    }
+
+    /** Usa el decodificador del tele; si está ocupado, prueba los de software. */
+    private static MediaCodec abrir(Surface superficie, int ancho, int alto) throws IOException {
+        String[] nombres = {null, "c2.android.avc.decoder", "OMX.google.h264.decoder"};
+        Exception ultimo = null;
+        for (String nombre : nombres) {
+            MediaCodec c = null;
+            try {
+                c = nombre == null
+                        ? MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                        : MediaCodec.createByCodecName(nombre);
+                c.configure(MediaFormat.createVideoFormat(
+                        MediaFormat.MIMETYPE_VIDEO_AVC, ancho, alto), superficie, null, 0);
+                c.start();
+                return c;
+            } catch (IOException | RuntimeException e) {
+                ultimo = e;
+                if (c != null) c.release();
+            }
+        }
+        throw new IOException("Sin decodificador disponible", ultimo);
+    }
+
+    static boolean esClave(byte[] datos) {
+        return (ByteBuffer.wrap(datos).getInt() & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0;
     }
 
     static boolean esConfiguracion(byte[] datos) {

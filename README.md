@@ -17,13 +17,20 @@ escribe como nombre `.github/workflows/compilar.yml` y pega el contenido de ese 
 
 ## 3. Usar
 1. Conecta celu y tele a la misma red Wi-Fi.
-2. Abre **tvChome TV** en el tele: muestra la IP y un código.
-3. En el celu toca **Buscar tele** (o escribe la IP), pon el código y toca **Iniciar transmisión**.
-4. Para usar la burbuja o forzar horizontal/vertical, permite "Mostrar sobre otras apps".
+2. Abre **tvChome TV** en el tele y toca **Permitir ventana flotante** (solo la primera vez).
+3. En el celu toca **Buscar tele**, pon el código y toca **Iniciar transmisión**.
+4. En el tele pulsa **Inicio** y abre YouTube, el cable u otra app: la pantalla del celu queda encima.
+5. Desde el celu eliges ventana flotante o pantalla completa, posición, tamaño y volumen.
+
+Si el tele no muestra la pantalla del permiso, se puede activar por ADB:
+
+    adb shell appops set com.tvchome.tele SYSTEM_ALERT_WINDOW allow
 
 ## A tener en cuenta
 - Netflix, bancos y apps similares pueden verse en negro. Algunas apps no dejan capturar su audio.
 - El sonido puede seguir saliendo en el celu: baja ahí el volumen.
-- La burbuja también se ve en el tele, porque forma parte de la pantalla.
+- Los controles flotantes del celu también se ven en el tele, porque forman parte de la pantalla.
+- El sonido del celu se mezcla con el de la app del tele: usa silenciar si molesta.
+- Algunos teles no permiten la ventana sobre la entrada HDMI o de antena.
 - El video viaja sin cifrar: úsalo solo en tu red de casa.
 - Para instalar una versión nueva compilada en GitHub, desinstala primero la anterior.

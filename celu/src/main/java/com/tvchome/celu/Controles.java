@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -19,8 +20,41 @@ final class Controles {
         LinearLayout caja = new LinearLayout(c);
         caja.setOrientation(LinearLayout.VERTICAL);
 
-        deslizador(c, caja, "Tamaño en el tele", 30, 150, Ajustes.tamano(c),
-                v -> guardar(c, "tamano", v));
+        TextView enTele = new TextView(c);
+        enTele.setText("En el tele");
+        caja.addView(enTele);
+
+        RadioGroup modo = new RadioGroup(c);
+        RadioButton enVentana = new RadioButton(c);
+        enVentana.setText("Ventana flotante");
+        enVentana.setId(2000);
+        modo.addView(enVentana);
+        RadioButton enCompleta = new RadioButton(c);
+        enCompleta.setText("Pantalla completa");
+        enCompleta.setId(2001);
+        modo.addView(enCompleta);
+        modo.check(Ajustes.flotanteEnTele(c) ? 2000 : 2001);
+        modo.setOnCheckedChangeListener((g, id) -> {
+            Ajustes.de(c).edit().putBoolean("flotante", id == 2000).apply();
+            CastService.aplicarAjustes();
+        });
+        caja.addView(modo);
+
+        String[] posiciones = {"arriba izquierda", "arriba derecha",
+                "abajo izquierda", "abajo derecha", "centro"};
+        Button posicion = new Button(c);
+        posicion.setText("Posición: " + posiciones[Ajustes.posicion(c)]);
+        posicion.setOnClickListener(v -> {
+            int nueva = (Ajustes.posicion(c) + 1) % posiciones.length;
+            posicion.setText("Posición: " + posiciones[nueva]);
+            guardar(c, "posicion", nueva);
+        });
+        caja.addView(posicion);
+
+        deslizador(c, caja, "Tamaño de la ventana flotante", 20, 100, Ajustes.ventana(c),
+                v -> guardar(c, "ventana", v));
+        deslizador(c, caja, "Tamaño en pantalla completa", 30, 150, Ajustes.completa(c),
+                v -> guardar(c, "completa", v));
         deslizador(c, caja, "Volumen en el tele", 0, 100, Ajustes.volumen(c),
                 v -> guardar(c, "volumen", v));
 

@@ -11,7 +11,10 @@ final class Ajustes {
         return c.getSharedPreferences("ajustes", Context.MODE_PRIVATE);
     }
 
-    static int tamano(Context c) { return de(c).getInt("tamano", 100); }
+    static boolean flotanteEnTele(Context c) { return de(c).getBoolean("flotante", true); }
+    static int ventana(Context c) { return de(c).getInt("ventana", 40); }
+    static int completa(Context c) { return de(c).getInt("completa", 100); }
+    static int posicion(Context c) { return de(c).getInt("posicion", 1); }
     static int volumen(Context c) { return de(c).getInt("volumen", 80); }
     static boolean mute(Context c) { return de(c).getBoolean("mute", false); }
     static int orientacion(Context c) { return de(c).getInt("orientacion", AUTO); }

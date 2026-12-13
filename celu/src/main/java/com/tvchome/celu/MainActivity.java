@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
                 InputType.TYPE_CLASS_NUMBER);
         boton("Buscar tele", this::buscar);
         boton = boton("", this::iniciarODetener);
-        boton("Pantalla flotante", this::flotante);
+        boton("Controles flotantes en el celu", this::flotante);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);

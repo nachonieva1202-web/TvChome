@@ -116,7 +116,7 @@ public class CastService extends Service {
             salida.flush();
             s.setSoTimeout(5000);
             if (s.getInputStream().read() != 1) {
-                terminar("Código incorrecto");
+                terminar("Código incorrecto, o la app del tele es de otra versión");
                 return;
             }
             principal.post(this::empezarCaptura);
@@ -306,7 +306,10 @@ public class CastService extends Service {
     private void enviarAjustes() {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream d = new DataOutputStream(bytes)) {
-            d.writeInt(Ajustes.tamano(this));
+            d.writeBoolean(Ajustes.flotanteEnTele(this));
+            d.writeInt(Ajustes.ventana(this));
+            d.writeInt(Ajustes.completa(this));
+            d.writeInt(Ajustes.posicion(this));
             d.writeInt(Ajustes.volumen(this));
             d.writeBoolean(Ajustes.mute(this));
         } catch (IOException imposible) {
