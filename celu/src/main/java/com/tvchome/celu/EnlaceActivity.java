@@ -1,12 +1,16 @@
 package com.tvchome.celu;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.media.projection.MediaProjectionManager;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.InputType;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -53,9 +57,16 @@ public class EnlaceActivity extends Activity {
                 InputType.TYPE_CLASS_PHONE);
         pin = campo("Código que muestra el tele", Ajustes.de(this).getString("pin", ""),
                 InputType.TYPE_CLASS_NUMBER);
-        boton("Reproducir en el tele", this::abrir);
-        boton("Pausar / seguir", () -> enviar("pausa", ""));
-        boton("Tocar el centro del video", () -> enviar("tocar", ""));
+        boton("Reproducir en el tele (celu libre)", this::abrir);
+        boton("Reproducir desde el celu (junto al cable)", this::abrirEnCelu);
+        boton("Pausar / seguir", () -> {
+            if (CastService.enlaceEnCelu()) CastService.pausarEnlace();
+            else enviar("pausa", "");
+        });
+        boton("Tocar el centro del video", () -> {
+            if (CastService.enlaceEnCelu()) CastService.tocarEnlace();
+            else enviar("tocar", "");
+        });
         boton("Detener el video del enlace", this::detenerEnlace);
         boton("Desconectar el celu del tele", () -> {
             stopService(new Intent(this, CastService.class));
@@ -79,7 +90,9 @@ public class EnlaceActivity extends Activity {
                 Ajustes.completa(this), v -> guardar("completa", v));
         Controles.deslizador(this, caja, "Volumen", 0, 100,
                 Ajustes.volumen(this), v -> guardar("volumen", v));
-        caja.addView(casilla("Silenciar", Ajustes.mute(this), "mute"));
+        caja.addView(casilla("Silenciar en el tele", Ajustes.mute(this), "mute"));
+        caja.addView(casilla("Silenciar el altavoz del celu (al reproducir desde el celu)",
+                Ajustes.muteCelu(this), "muteCelu"));
 
         String[] bordes = {"Recortar izquierda", "Recortar arriba",
                 "Recortar derecha", "Recortar abajo"};
@@ -103,6 +116,7 @@ public class EnlaceActivity extends Activity {
     }
 
     private void detenerEnlace() {
+        if (CastService.enlaceEnCelu()) stopService(new Intent(this, CastService.class));
         enviar("cerrar", "");
         getSystemService(NotificationManager.class).cancel(2);
     }
@@ -151,14 +165,19 @@ public class EnlaceActivity extends Activity {
         c.setChecked(marcada);
         c.setOnCheckedChangeListener((b, valor) -> {
             Ajustes.de(this).edit().putBoolean(clave, valor).apply();
-            enviarAjustes();
+            aplicar();
         });
         return c;
     }
 
     private void guardar(String clave, int valor) {
         Ajustes.de(this).edit().putInt(clave, valor).apply();
-        enviarAjustes();
+        aplicar();
+    }
+
+    private void aplicar() {
+        if (CastService.enlaceEnCelu()) CastService.aplicarAjustes();
+        else enviarAjustes();
     }
 
     private void abrir() {
@@ -170,6 +189,57 @@ public class EnlaceActivity extends Activity {
         // El espejo se detiene: nada de lo que hagas en el celu se ve en el tele.
         stopService(new Intent(this, CastService.class));
         enviar("abrir", m.group());
+    }
+
+    /** El celu reproduce la página escondida y la manda como el espejo. */
+    private void abrirEnCelu() {
+        Matcher m = ENLACE.matcher(enlace.getText().toString());
+        if (!m.find()) {
+            aviso("Pega o comparte un enlace que empiece con http");
+            return;
+        }
+        if (ip.getText().toString().trim().isEmpty()
+                || pin.getText().toString().trim().isEmpty()) {
+            aviso("Completa la IP y el código del tele");
+            return;
+        }
+        Ajustes.de(this).edit().putString("ip", ip.getText().toString().trim())
+                .putString("pin", pin.getText().toString().trim()).apply();
+        if (!Settings.canDrawOverlays(this)) {
+            Controles.pedirPermisoFlotante(this);
+            return;
+        }
+        stopService(new Intent(this, CastService.class));
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+        } else {
+            pedirCaptura();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int codigo, String[] permisos, int[] resultados) {
+        pedirCaptura();
+    }
+
+    private void pedirCaptura() {
+        // Android exige este permiso para poder enviar el sonido de la página.
+        startActivityForResult(getSystemService(MediaProjectionManager.class)
+                .createScreenCaptureIntent(), 2);
+    }
+
+    @Override
+    protected void onActivityResult(int codigo, int resultado, Intent datos) {
+        if (codigo != 2 || resultado != RESULT_OK || datos == null) return;
+        Matcher m = ENLACE.matcher(enlace.getText().toString());
+        if (!m.find()) return;
+        startForegroundService(new Intent(this, CastService.class)
+                .putExtra("resultado", resultado)
+                .putExtra("datos", datos)
+                .putExtra("ip", ip.getText().toString().trim())
+                .putExtra("pin", pin.getText().toString().trim())
+                .putExtra("enlace", m.group()));
     }
 
     /** Al arrastrar un control se junta todo en un solo envío con lo último. */

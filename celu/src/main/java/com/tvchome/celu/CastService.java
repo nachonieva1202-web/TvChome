@@ -24,6 +24,7 @@ import android.media.projection.MediaProjectionManager;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.Process;
 import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.Surface;
@@ -60,6 +61,8 @@ public class CastService extends Service {
     private VirtualDisplay pantalla;
     private Codificador codificador;
     private Flotante flotante;
+    private String enlace; // si no es null, se transmite esta página y no la pantalla
+    private PaginaEnlace pagina;
     private int ancho, alto;
     private boolean silenciado;
 
@@ -69,12 +72,26 @@ public class CastService extends Service {
         if (actual == null) return;
         actual.enviarAjustes();
         actual.aplicarSilencio();
-        actual.flotante.aplicarOrientacion();
+        if (actual.enlace == null) actual.flotante.aplicarOrientacion();
     }
 
-    static void mostrarBurbuja() { if (actual != null) actual.flotante.mostrarSiNada(); }
+    static void mostrarBurbuja() {
+        if (actual != null && actual.enlace == null) actual.flotante.mostrarSiNada();
+    }
 
-    static void recortar() { if (actual != null) actual.flotante.recortar(); }
+    static void recortar() {
+        if (actual != null && actual.enlace == null) actual.flotante.recortar();
+    }
+
+    static boolean enlaceEnCelu() { return actual != null && actual.enlace != null; }
+
+    static void pausarEnlace() {
+        if (actual != null && actual.pagina != null) actual.pagina.pausar();
+    }
+
+    static void tocarEnlace() {
+        if (actual != null && actual.pagina != null) actual.pagina.tocar();
+    }
 
     static void ocultarBurbuja() { if (actual != null) actual.flotante.ocultar(); }
 
@@ -84,6 +101,7 @@ public class CastService extends Service {
     @Override
     public int onStartCommand(Intent i, int flags, int id) {
         if (i == null || actual != null) return START_NOT_STICKY;
+        enlace = i.getStringExtra("enlace");
         startForeground(1, notificacion(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
 
         MediaProjectionManager mpm =
@@ -156,6 +174,11 @@ public class CastService extends Service {
         if (!corriendo) return;
         enviarAjustes();
         aplicarSilencio();
+        if (enlace != null) {
+            iniciarEnlace();
+            iniciarAudio();
+            return;
+        }
         iniciarVideo();
         iniciarAudio();
         flotante.aplicarOrientacion();
@@ -212,6 +235,26 @@ public class CastService extends Service {
             pantalla.setSurface(codificador.entrada);
         }
         codificador.start();
+    }
+
+    /** La página va a una pantalla propia: lo que hagas en el celu no se ve en el tele. */
+    private void iniciarEnlace() {
+        ancho = 1280;
+        alto = 720;
+        try {
+            codificador = new Codificador(ancho, alto);
+            poner(Protocolo.TAMANO_VIDEO,
+                    ByteBuffer.allocate(8).putInt(ancho).putInt(alto).array());
+            DisplayManager pantallas = (DisplayManager) getSystemService(DISPLAY_SERVICE);
+            pantalla = pantallas.createVirtualDisplay("tvChome-enlace", ancho, alto, 240,
+                    codificador.entrada,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+                            | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION);
+            codificador.start();
+            pagina = new PaginaEnlace(this, pantalla.getDisplay(), enlace);
+        } catch (IOException | RuntimeException e) {
+            terminar("Este celu no pudo reproducir el enlace escondido");
+        }
     }
 
     private final class Codificador extends Thread {
@@ -276,12 +319,17 @@ public class CastService extends Service {
                 != PackageManager.PERMISSION_GRANTED) return;
         AudioRecord grabador;
         try {
-            AudioPlaybackCaptureConfiguration config =
-                    new AudioPlaybackCaptureConfiguration.Builder(proyeccion)
-                            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-                            .addMatchingUsage(AudioAttributes.USAGE_GAME)
-                            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-                            .build();
+            AudioPlaybackCaptureConfiguration.Builder reglas =
+                    new AudioPlaybackCaptureConfiguration.Builder(proyeccion);
+            if (enlace != null) {
+                // Solo el sonido de la página: nada de otras apps.
+                reglas.addMatchingUid(Process.myUid());
+            } else {
+                reglas.addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                        .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                        .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN);
+            }
+            AudioPlaybackCaptureConfiguration config = reglas.build();
             grabador = new AudioRecord.Builder()
                     .setAudioFormat(new AudioFormat.Builder()
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -318,7 +366,13 @@ public class CastService extends Service {
             d.writeInt(Ajustes.posicion(this));
             d.writeInt(Ajustes.volumen(this));
             d.writeBoolean(Ajustes.mute(this));
-            for (int borde : Ajustes.recorte(this)) d.writeInt(borde);
+            int[] bordes = Ajustes.recorte(this);
+            if (enlace != null) {
+                for (int i = 0; i < 4; i++) {
+                    bordes[i] = Ajustes.de(this).getInt("enlace_recorte" + i, 0);
+                }
+            }
+            for (int borde : bordes) d.writeInt(borde);
         } catch (IOException imposible) {
             return;
         }
@@ -359,7 +413,8 @@ public class CastService extends Service {
         nm.createNotificationChannel(new NotificationChannel(
                 "transmision", "Transmisión", NotificationManager.IMPORTANCE_LOW));
         PendingIntent abrir = PendingIntent.getActivity(this, 0,
-                new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                new Intent(this, enlace == null ? MainActivity.class : EnlaceActivity.class),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, "transmision")
                 .setSmallIcon(android.R.drawable.ic_menu_slideshow)
                 .setContentTitle("tvChome está transmitiendo")
@@ -380,6 +435,8 @@ public class CastService extends Service {
         ((DisplayManager) getSystemService(DISPLAY_SERVICE))
                 .unregisterDisplayListener(cambioDePantalla);
         if (flotante != null) flotante.cerrar();
+        if (pagina != null) pagina.cerrar();
+        pagina = null;
         if (codificador != null) codificador.detener();
         if (pantalla != null) pantalla.release();
         if (proyeccion != null) proyeccion.stop();

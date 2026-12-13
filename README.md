@@ -29,6 +29,9 @@ escribe como nombre `.github/workflows/compilar.yml` y pega el contenido de ese 
 En el celu abre el video, toca **Compartir > tvChome** y luego **Reproducir en el tele**.
 El tele lo reproduce por su cuenta, en ventana o pantalla completa. No todas las páginas funcionan.
 
+Si el cable queda en negro, usa **Reproducir desde el celu (junto al cable)**: el celu reproduce la
+página escondida y la manda como el espejo. El celu debe quedar encendido y en el mismo Wi-Fi.
+
 Si el tele no muestra la pantalla del permiso, se puede activar por ADB:
 
     adb shell appops set com.tvchome.tele SYSTEM_ALERT_WINDOW allow
