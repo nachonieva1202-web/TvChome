@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.tvchome.celu'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.tvchome.celu'
+        minSdk 29
+        targetSdk 33
+        versionCode 1
+        versionName '1.0'
+    }
+    sourceSets { main { java.srcDirs += '../comun' } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { checkReleaseBuilds false }
+}
