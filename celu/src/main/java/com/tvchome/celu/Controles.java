@@ -1,5 +1,6 @@
 package com.tvchome.celu;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -11,6 +12,7 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.function.IntConsumer;
 
@@ -36,24 +38,32 @@ final class Controles {
         modo.check(Ajustes.flotanteEnTele(c) ? 2000 : 2001);
         caja.addView(modo);
 
-        TextView tituloRecorte = new TextView(c);
-        tituloRecorte.setText(nombreRecorte(c));
-        VistaRecorte recorte = new VistaRecorte(c);
+        modo.setOnCheckedChangeListener((g, id) -> {
+            Ajustes.de(c).edit().putBoolean("flotante", id == 2000).apply();
+            CastService.aplicarAjustes();
+        });
+
+        Button recortar = new Button(c);
+        recortar.setText("Recortar mirando la pantalla");
+        recortar.setOnClickListener(v -> {
+            if (!Settings.canDrawOverlays(c)) {
+                pedirPermisoFlotante(c);
+            } else if (!CastService.activo()) {
+                Toast.makeText(c, "Primero inicia la transmisión", Toast.LENGTH_SHORT).show();
+            } else {
+                // Desde la app: se minimiza para ver lo que se quiere recortar.
+                if (c instanceof Activity) ((Activity) c).moveTaskToBack(true);
+                CastService.recortar();
+            }
+        });
+        caja.addView(recortar);
+
         Button sinRecorte = new Button(c);
         sinRecorte.setText("Quitar recorte");
         sinRecorte.setOnClickListener(v -> {
             Ajustes.guardarRecorte(c, new int[4]);
-            recorte.recargar();
             CastService.aplicarAjustes();
         });
-        modo.setOnCheckedChangeListener((g, id) -> {
-            Ajustes.de(c).edit().putBoolean("flotante", id == 2000).apply();
-            tituloRecorte.setText(nombreRecorte(c));
-            recorte.recargar();
-            CastService.aplicarAjustes();
-        });
-        caja.addView(tituloRecorte);
-        caja.addView(recorte);
         caja.addView(sinRecorte);
 
         String[] posiciones = {"arriba izquierda", "arriba derecha",
@@ -119,11 +129,6 @@ final class Controles {
         return caja;
     }
 
-    private static String nombreRecorte(Context c) {
-        return "Recorte libre (" + (Ajustes.flotanteEnTele(c)
-                ? "ventana flotante" : "pantalla completa") + "): arrastra los bordes";
-    }
-
     static void pedirPermisoFlotante(Context c) {
         Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:" + c.getPackageName()));
@@ -131,12 +136,12 @@ final class Controles {
         c.startActivity(i);
     }
 
-    private static void guardar(Context c, String clave, int valor) {
+    static void guardar(Context c, String clave, int valor) {
         Ajustes.de(c).edit().putInt(clave, valor).apply();
         CastService.aplicarAjustes();
     }
 
-    private static void deslizador(Context c, LinearLayout caja, String nombre,
+    static void deslizador(Context c, LinearLayout caja, String nombre,
                                    int min, int max, int actual, IntConsumer alCambiar) {
         TextView texto = new TextView(c);
         texto.setText(nombre + ": " + actual + "%");

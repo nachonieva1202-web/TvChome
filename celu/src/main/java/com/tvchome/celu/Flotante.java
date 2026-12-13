@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.provider.Settings;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
@@ -24,7 +25,7 @@ final class Flotante {
     private final Service servicio;
     private final Context tema;
     private final WindowManager wm;
-    private View burbuja, panel, giro;
+    private View burbuja, panel, giro, recorte;
     private int x = 0, y = 300;
     private int modoGiro = Ajustes.AUTO;
 
@@ -136,8 +137,32 @@ final class Flotante {
     void ocultar() {
         if (burbuja != null) wm.removeView(burbuja);
         if (panel != null) wm.removeView(panel);
+        if (recorte != null) wm.removeView(recorte);
         burbuja = null;
         panel = null;
+        recorte = null;
+    }
+
+    /** Muestra el botón solo si no hay ya algo flotando. */
+    void mostrarSiNada() {
+        if (burbuja == null && panel == null && recorte == null) mostrar();
+    }
+
+    /** Abre el recuadro sobre toda la pantalla. */
+    void recortar() {
+        if (!Settings.canDrawOverlays(servicio)) return;
+        ocultar();
+        recorte = new Recorte(tema, this::mostrar);
+        WindowManager.LayoutParams p = params(WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT);
+        p.x = 0;
+        p.y = 0;
+        p.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        p.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        wm.addView(recorte, p);
     }
 
     /** Una ventana invisible obliga al celu a ponerse horizontal o vertical. */

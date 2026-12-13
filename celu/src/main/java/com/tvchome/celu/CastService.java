@@ -72,7 +72,9 @@ public class CastService extends Service {
         actual.flotante.aplicarOrientacion();
     }
 
-    static void mostrarBurbuja() { if (actual != null) actual.flotante.mostrar(); }
+    static void mostrarBurbuja() { if (actual != null) actual.flotante.mostrarSiNada(); }
+
+    static void recortar() { if (actual != null) actual.flotante.recortar(); }
 
     static void ocultarBurbuja() { if (actual != null) actual.flotante.ocultar(); }
 

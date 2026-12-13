@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
                 InputType.TYPE_CLASS_NUMBER);
         boton("Buscar tele", this::buscar);
         boton = boton("", this::iniciarODetener);
-        boton("Controles flotantes en el celu", this::flotante);
+        boton("Botón flotante (minimizar app)", this::flotante);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
@@ -76,6 +76,13 @@ public class MainActivity extends Activity {
     protected void onPause() {
         CastService.alCambiar = null;
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        // Al salir de la app queda el botón flotante para ajustar.
+        CastService.mostrarBurbuja();
+        super.onStop();
     }
 
     @Override
