@@ -53,6 +53,8 @@ public class MainActivity extends Activity {
         boton("Botón flotante (minimizar app)", this::flotante);
         boton("Reproducir un enlace en el tele",
                 () -> startActivity(new Intent(this, EnlaceActivity.class)));
+        boton("Detener el video del enlace", () -> startActivity(
+                new Intent(this, EnlaceActivity.class).putExtra("detener", true)));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
@@ -112,7 +114,7 @@ public class MainActivity extends Activity {
 
     private void actualizar() {
         boolean activo = CastService.activo();
-        boton.setText(activo ? "Detener" : "Iniciar transmisión");
+        boton.setText(activo ? "Desconectar el celu del tele" : "Iniciar transmisión");
         estado.setText(activo ? "Transmitiendo" : "Sin transmitir");
     }
 

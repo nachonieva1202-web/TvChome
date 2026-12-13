@@ -113,7 +113,7 @@ final class Flotante {
             servicio.startActivity(new Intent(servicio, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         });
-        boton(caja, "Detener", servicio::stopSelf);
+        boton(caja, "Desconectar el celu del tele", servicio::stopSelf);
 
         ScrollView scroll = new ScrollView(tema);
         scroll.setBackgroundColor(0xF0212121);

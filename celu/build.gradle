@@ -7,7 +7,7 @@ android {
         applicationId 'com.tvchome.celu'
         minSdk 29
         targetSdk 33
-        versionCode 5
+        versionCode 6
         versionName '4.0'
     }
     sourceSets { main { java.srcDirs += '../comun' } }

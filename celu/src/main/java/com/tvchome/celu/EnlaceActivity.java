@@ -56,9 +56,10 @@ public class EnlaceActivity extends Activity {
         boton("Reproducir en el tele", this::abrir);
         boton("Pausar / seguir", () -> enviar("pausa", ""));
         boton("Tocar el centro del video", () -> enviar("tocar", ""));
-        boton("Cerrar en el tele", () -> {
-            enviar("cerrar", "");
-            getSystemService(NotificationManager.class).cancel(2);
+        boton("Detener el video del enlace", this::detenerEnlace);
+        boton("Desconectar el celu del tele", () -> {
+            stopService(new Intent(this, CastService.class));
+            detenerEnlace();
         });
 
         CheckBox flota = casilla("Ventana flotante (sin marcar: pantalla completa)",
@@ -93,6 +94,17 @@ public class EnlaceActivity extends Activity {
         scroll.addView(caja);
         setContentView(scroll);
         recibir(getIntent());
+
+        // Pedido desde la pantalla principal: detener y volver.
+        if (getIntent().getBooleanExtra("detener", false)) {
+            detenerEnlace();
+            finish();
+        }
+    }
+
+    private void detenerEnlace() {
+        enviar("cerrar", "");
+        getSystemService(NotificationManager.class).cancel(2);
     }
 
     @Override
@@ -192,6 +204,7 @@ public class EnlaceActivity extends Activity {
             String resultado = problema;
             runOnUiThread(() -> {
                 if (resultado != null) aviso(resultado);
+                else if (orden.equals("cerrar")) aviso("Video detenido en el tele");
                 else if (orden.equals("abrir")) {
                     aviso("Enviado al tele");
                     notificar();
