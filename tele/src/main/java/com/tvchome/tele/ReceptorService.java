@@ -189,7 +189,11 @@ public class ReceptorService extends Service {
             avisar();
         });
         // La ventana tarda un momento en estar lista para dibujar.
-        for (int i = 0; i < 60 && superficie() == null; i++) esperar(50);
+        // Con permiso se espera la ventana flotante, no el recuadro de la app.
+        boolean flota = Settings.canDrawOverlays(this);
+        for (int i = 0; i < 60 && (superficie() == null || flota && ventana == null); i++) {
+            esperar(50);
+        }
 
         Decodificador decodificador = null;
         Surface usada = null;
