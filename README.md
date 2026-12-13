@@ -20,7 +20,8 @@ escribe como nombre `.github/workflows/compilar.yml` y pega el contenido de ese 
 2. Abre **tvChome TV** en el tele y toca **Permitir ventana flotante** (solo la primera vez).
 3. En el celu toca **Buscar tele**, pon el código y toca **Iniciar transmisión**.
 4. En el tele pulsa **Inicio** y abre YouTube, el cable u otra app: la pantalla del celu queda encima.
-5. Desde el celu eliges ventana flotante o pantalla completa, posición, tamaño y volumen.
+5. Desde el celu eliges ventana flotante o pantalla completa, posición, tamaño, recorte libre
+   (arrastrando los bordes, uno para cada modo), volumen y silencio del celu o del tele.
 
 Si el tele no muestra la pantalla del permiso, se puede activar por ADB:
 

@@ -52,6 +52,7 @@ public class ReceptorService extends Service {
     private int anchoVideo, altoVideo;
     private boolean flotante = true;
     private int tamanoVentana = 40, tamanoCompleta = 100, posicion = 1;
+    private int[] recorte = new int[4];
 
     /** El código se crea una sola vez, así el celu puede recordarlo. */
     static String pin(Context c) {
@@ -198,6 +199,7 @@ public class ReceptorService extends Service {
         Decodificador decodificador = null;
         Surface usada = null;
         byte[] config = null;
+        boolean porSoftware = false;
         Sonido sonido = new Sonido();
         int w = 0, h = 0;
         try {
@@ -224,12 +226,17 @@ public class ReceptorService extends Service {
                     int donde = in.readInt();
                     int volumen = in.readInt();
                     boolean mute = in.readBoolean();
+                    int[] bordes = new int[4];
+                    for (int i = 0; i < 4; i++) {
+                        bordes[i] = Math.max(0, Math.min(in.readInt(), 80));
+                    }
                     sonido.volumen(mute ? 0f : volumen / 100f);
                     principal.post(() -> {
                         flotante = enVentana;
                         tamanoVentana = chica;
                         tamanoCompleta = grande;
                         posicion = donde;
+                        recorte = bordes;
                         acomodar();
                     });
                 } else {
@@ -251,13 +258,19 @@ public class ReceptorService extends Service {
                             // Un decodificador nuevo solo puede empezar en un cuadro clave.
                             if (decodificador == null && actual != null && config != null
                                     && Decodificador.esClave(datos)) {
-                                decodificador = new Decodificador(actual, w, h);
+                                decodificador = new Decodificador(actual, w, h, porSoftware);
                                 usada = actual;
                                 decodificador.agregar(config);
                             }
-                            if (decodificador != null) decodificador.agregar(datos);
+                            if (decodificador != null && !decodificador.agregar(datos)) {
+                                // Se trabó, casi siempre porque otra app usa el chip de video.
+                                decodificador.cerrar();
+                                decodificador = null;
+                                porSoftware = true;
+                            }
                         } catch (IOException | RuntimeException e) {
                             // Otra app puede ocupar el decodificador: se reintenta luego.
+                            porSoftware = true;
                             if (decodificador != null) decodificador.cerrar();
                             decodificador = null;
                         }
@@ -316,17 +329,19 @@ public class ReceptorService extends Service {
         wm.getDefaultDisplay().getRealMetrics(pantalla);
         boolean enVentana = ventana != null && flotante;
         int porcentaje = enVentana ? tamanoVentana : tamanoCompleta;
-        float escala = Math.min((float) pantalla.widthPixels / anchoVideo,
-                (float) pantalla.heightPixels / altoVideo) * porcentaje / 100f;
-        int ancho = Math.round(anchoVideo * escala);
-        int alto = Math.round(altoVideo * escala);
-        i.medir(ancho, alto);
+        // El tamaño elegido se aplica a la parte que queda visible.
+        float visibleAncho = anchoVideo * Math.max(20, 100 - recorte[0] - recorte[2]) / 100f;
+        float visibleAlto = altoVideo * Math.max(20, 100 - recorte[1] - recorte[3]) / 100f;
+        float escala = Math.min(pantalla.widthPixels / visibleAncho,
+                pantalla.heightPixels / visibleAlto) * porcentaje / 100f;
+        int[] visible = i.medir(Math.round(anchoVideo * escala),
+                Math.round(altoVideo * escala), recorte);
         if (ventana == null) return;
 
         WindowManager.LayoutParams p = (WindowManager.LayoutParams) i.raiz.getLayoutParams();
         if (enVentana) {
-            p.width = ancho;
-            p.height = alto;
+            p.width = visible[0];
+            p.height = visible[1];
             int[] lugares = {Gravity.TOP | Gravity.START, Gravity.TOP | Gravity.END,
                     Gravity.BOTTOM | Gravity.START, Gravity.BOTTOM | Gravity.END,
                     Gravity.CENTER};

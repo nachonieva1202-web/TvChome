@@ -13,6 +13,7 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioPlaybackCaptureConfiguration;
 import android.media.AudioRecord;
 import android.media.MediaCodec;
@@ -60,12 +61,14 @@ public class CastService extends Service {
     private Codificador codificador;
     private Flotante flotante;
     private int ancho, alto;
+    private boolean silenciado;
 
     static boolean activo() { return actual != null; }
 
     static void aplicarAjustes() {
         if (actual == null) return;
         actual.enviarAjustes();
+        actual.aplicarSilencio();
         actual.flotante.aplicarOrientacion();
     }
 
@@ -150,6 +153,7 @@ public class CastService extends Service {
     private void empezarCaptura() {
         if (!corriendo) return;
         enviarAjustes();
+        aplicarSilencio();
         iniciarVideo();
         iniciarAudio();
         flotante.aplicarOrientacion();
@@ -312,10 +316,33 @@ public class CastService extends Service {
             d.writeInt(Ajustes.posicion(this));
             d.writeInt(Ajustes.volumen(this));
             d.writeBoolean(Ajustes.mute(this));
+            for (int borde : Ajustes.recorte(this)) d.writeInt(borde);
         } catch (IOException imposible) {
             return;
         }
-        poner(Protocolo.AJUSTES, bytes.toByteArray());
+        // Si la cola está llena se vuelve a leer lo último, no un valor viejo.
+        if (corriendo && !cola.offer(new Mensaje(Protocolo.AJUSTES, bytes.toByteArray()))) {
+            principal.postDelayed(this::enviarAjustes, 50);
+        }
+    }
+
+    /** Apaga o devuelve el sonido del propio celu. */
+    private void aplicarSilencio() {
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        boolean quiere = Ajustes.muteCelu(this);
+        if (quiere && !silenciado && !audio.isStreamMute(AudioManager.STREAM_MUSIC)) {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
+            silenciado = true;
+        } else if (!quiere && silenciado) {
+            devolverSonido();
+        }
+    }
+
+    private void devolverSonido() {
+        if (!silenciado) return;
+        ((AudioManager) getSystemService(AUDIO_SERVICE)).adjustStreamVolume(
+                AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+        silenciado = false;
     }
 
     /** Para mensajes que no se pueden perder: si la cola está llena, reintenta. */
@@ -347,6 +374,7 @@ public class CastService extends Service {
     @Override
     public void onDestroy() {
         corriendo = false;
+        devolverSonido();
         ((DisplayManager) getSystemService(DISPLAY_SERVICE))
                 .unregisterDisplayListener(cambioDePantalla);
         if (flotante != null) flotante.cerrar();

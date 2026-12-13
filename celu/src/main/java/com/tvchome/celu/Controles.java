@@ -34,11 +34,27 @@ final class Controles {
         enCompleta.setId(2001);
         modo.addView(enCompleta);
         modo.check(Ajustes.flotanteEnTele(c) ? 2000 : 2001);
-        modo.setOnCheckedChangeListener((g, id) -> {
-            Ajustes.de(c).edit().putBoolean("flotante", id == 2000).apply();
+        caja.addView(modo);
+
+        TextView tituloRecorte = new TextView(c);
+        tituloRecorte.setText(nombreRecorte(c));
+        VistaRecorte recorte = new VistaRecorte(c);
+        Button sinRecorte = new Button(c);
+        sinRecorte.setText("Quitar recorte");
+        sinRecorte.setOnClickListener(v -> {
+            Ajustes.guardarRecorte(c, new int[4]);
+            recorte.recargar();
             CastService.aplicarAjustes();
         });
-        caja.addView(modo);
+        modo.setOnCheckedChangeListener((g, id) -> {
+            Ajustes.de(c).edit().putBoolean("flotante", id == 2000).apply();
+            tituloRecorte.setText(nombreRecorte(c));
+            recorte.recargar();
+            CastService.aplicarAjustes();
+        });
+        caja.addView(tituloRecorte);
+        caja.addView(recorte);
+        caja.addView(sinRecorte);
 
         String[] posiciones = {"arriba izquierda", "arriba derecha",
                 "abajo izquierda", "abajo derecha", "centro"};
@@ -55,17 +71,26 @@ final class Controles {
                 v -> guardar(c, "ventana", v));
         deslizador(c, caja, "Tamaño en pantalla completa", 30, 150, Ajustes.completa(c),
                 v -> guardar(c, "completa", v));
-        deslizador(c, caja, "Volumen en el tele", 0, 100, Ajustes.volumen(c),
+        deslizador(c, caja, "Volumen del celu en el tele", 0, 100, Ajustes.volumen(c),
                 v -> guardar(c, "volumen", v));
 
         CheckBox mute = new CheckBox(c);
-        mute.setText("Silenciar el tele");
+        mute.setText("Silenciar en el tele el sonido del celu");
         mute.setChecked(Ajustes.mute(c));
         mute.setOnCheckedChangeListener((b, marcado) -> {
             Ajustes.de(c).edit().putBoolean("mute", marcado).apply();
             CastService.aplicarAjustes();
         });
         caja.addView(mute);
+
+        CheckBox altavoz = new CheckBox(c);
+        altavoz.setText("Silenciar el altavoz del celu");
+        altavoz.setChecked(Ajustes.muteCelu(c));
+        altavoz.setOnCheckedChangeListener((b, marcado) -> {
+            Ajustes.de(c).edit().putBoolean("muteCelu", marcado).apply();
+            CastService.aplicarAjustes();
+        });
+        caja.addView(altavoz);
 
         TextView titulo = new TextView(c);
         titulo.setText("Orientación");
@@ -92,6 +117,11 @@ final class Controles {
         });
         caja.addView(grupo);
         return caja;
+    }
+
+    private static String nombreRecorte(Context c) {
+        return "Recorte libre (" + (Ajustes.flotanteEnTele(c)
+                ? "ventana flotante" : "pantalla completa") + "): arrastra los bordes";
     }
 
     static void pedirPermisoFlotante(Context c) {

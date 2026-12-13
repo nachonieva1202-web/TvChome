@@ -12,17 +12,24 @@ final class Decodificador {
     private final MediaCodec codec;
     private final Thread salida;
     private volatile boolean seguir = true;
+    private volatile int sinSalir; // cuadros entregados desde el último que se dibujó
+    private volatile long ultimaSalida = System.currentTimeMillis();
 
-    Decodificador(Surface superficie, int ancho, int alto) throws IOException {
-        codec = abrir(superficie, ancho, alto);
+    Decodificador(Surface superficie, int ancho, int alto, boolean porSoftware)
+            throws IOException {
+        codec = abrir(superficie, ancho, alto, porSoftware);
         salida = new Thread(() -> {
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             try {
                 while (seguir) {
                     int i = codec.dequeueOutputBuffer(info, 10_000);
-                    if (i >= 0) codec.releaseOutputBuffer(i, true);
+                    if (i >= 0) {
+                        codec.releaseOutputBuffer(i, true);
+                        sinSalir = 0;
+                        ultimaSalida = System.currentTimeMillis();
+                    }
                 }
-            } catch (IllegalStateException e) {
+            } catch (RuntimeException e) {
                 seguir = false;
             }
         }, "salida-video");
@@ -30,8 +37,11 @@ final class Decodificador {
     }
 
     /** Usa el decodificador del tele; si está ocupado, prueba los de software. */
-    private static MediaCodec abrir(Surface superficie, int ancho, int alto) throws IOException {
-        String[] nombres = {null, "c2.android.avc.decoder", "OMX.google.h264.decoder"};
+    private static MediaCodec abrir(Surface superficie, int ancho, int alto,
+                                    boolean porSoftware) throws IOException {
+        String[] nombres = porSoftware
+                ? new String[]{"c2.android.avc.decoder", "OMX.google.h264.decoder", null}
+                : new String[]{null, "c2.android.avc.decoder", "OMX.google.h264.decoder"};
         Exception ultimo = null;
         for (String nombre : nombres) {
             MediaCodec c = null;
@@ -60,19 +70,28 @@ final class Decodificador {
                 && (ByteBuffer.wrap(datos).getInt() & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
     }
 
-    /** datos: 4 bytes de flags y después el cuadro. */
-    void agregar(byte[] datos) {
+    /**
+     * datos: 4 bytes de flags y después el cuadro.
+     * Devuelve false si el decodificador dejó de responder.
+     */
+    boolean agregar(byte[] datos) {
         int flags = ByteBuffer.wrap(datos).getInt();
+        long limite = System.currentTimeMillis() + 700;
         while (seguir) {
             int i = codec.dequeueInputBuffer(10_000);
-            if (i < 0) continue;
+            if (i < 0) {
+                if (System.currentTimeMillis() > limite) return false;
+                continue;
+            }
             ByteBuffer b = codec.getInputBuffer(i);
             b.clear();
             b.put(datos, 4, datos.length - 4);
             codec.queueInputBuffer(i, 0, datos.length - 4, System.nanoTime() / 1000,
                     flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG);
-            return;
+            sinSalir++;
+            return sinSalir < 30 || System.currentTimeMillis() - ultimaSalida < 1500;
         }
+        return false;
     }
 
     void cerrar() {
