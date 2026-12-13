@@ -3,6 +3,8 @@ package com.tvchome.comun;
 /** Formato de los mensajes: int tipo, int largo, datos. */
 public final class Protocolo {
     public static final int PUERTO = 47800;
+    /** Órdenes para reproducir un enlace: PIN, orden, argumento y ajustes. */
+    public static final int MAGIA_ORDEN = 0x50414F31;
     public static final int MAGIA = 0x50414E33;
     public static final String SERVICIO = "_tvchome._tcp.";
 

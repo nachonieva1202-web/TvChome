@@ -25,6 +25,10 @@ escribe como nombre `.github/workflows/compilar.yml` y pega el contenido de ese 
 6. **Recortar mirando la pantalla** pone un recuadro sobre lo que estás viendo: arrastra sus bordes
    y el tele cambia al instante. Toca **Listo** para terminar.
 
+## Reproducir un enlace (el celu queda libre)
+En el celu abre el video, toca **Compartir > tvChome** y luego **Reproducir en el tele**.
+El tele lo reproduce por su cuenta, en ventana o pantalla completa. No todas las páginas funcionan.
+
 Si el tele no muestra la pantalla del permiso, se puede activar por ADB:
 
     adb shell appops set com.tvchome.tele SYSTEM_ALERT_WINDOW allow

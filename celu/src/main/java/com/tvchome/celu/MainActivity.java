@@ -51,6 +51,8 @@ public class MainActivity extends Activity {
         boton("Buscar tele", this::buscar);
         boton = boton("", this::iniciarODetener);
         boton("Botón flotante (minimizar app)", this::flotante);
+        boton("Reproducir un enlace en el tele",
+                () -> startActivity(new Intent(this, EnlaceActivity.class)));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);

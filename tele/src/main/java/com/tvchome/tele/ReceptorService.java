@@ -45,6 +45,9 @@ public class ReceptorService extends Service {
     private volatile ServerSocket servidor;
     private volatile Socket cliente;
     private volatile Imagen ventana;
+    private final Object turno = new Object(); // un solo espejo a la vez
+    private final Object freno = new Object();
+    private Reproductor reproductor;
     private NsdManager nsd;
     private NsdManager.RegistrationListener registro;
 
@@ -72,6 +75,7 @@ public class ReceptorService extends Service {
     public void onCreate() {
         super.onCreate();
         startForeground(1, notificacion());
+        reproductor = new Reproductor(this);
         activo = true;
         error = null;
         new Thread(this::atender, "servidor").start();
@@ -94,6 +98,7 @@ public class ReceptorService extends Service {
             // Se está cerrando la app.
         }
         quitarVentana();
+        reproductor.cerrar();
         conectado = false;
         super.onDestroy();
     }
@@ -137,19 +142,12 @@ public class ReceptorService extends Service {
         try (ServerSocket s = new ServerSocket(Protocolo.PUERTO)) {
             servidor = s;
             while (activo && !s.isClosed()) {
-                try (Socket c = s.accept()) {
-                    cliente = c;
-                    recibir(c);
+                try {
+                    Socket c = s.accept();
+                    new Thread(() -> atenderCliente(c), "cliente").start();
                 } catch (IOException e) {
-                    // El celu se desconectó: se espera otra conexión.
-                } catch (RuntimeException e) {
-                    // Llegó un dato inválido.
+                    // Se cerró el servidor o falló un intento de conexión.
                 }
-                principal.post(() -> {
-                    quitarVentana();
-                    conectado = false;
-                    avisar();
-                });
             }
         } catch (IOException e) {
             principal.post(() -> {
@@ -173,17 +171,98 @@ public class ReceptorService extends Service {
         return i == null ? null : i.superficie;
     }
 
-    private void recibir(Socket c) throws IOException {
-        c.setSoTimeout(10000);
-        DataInputStream in = new DataInputStream(new BufferedInputStream(c.getInputStream()));
-        if (in.readInt() != Protocolo.MAGIA) return;
-        boolean valido = pin(this).equals(in.readUTF());
-        if (!valido) esperar(2000); // frena los intentos repetidos
-        c.getOutputStream().write(valido ? 1 : 0);
+    private void atenderCliente(Socket entrante) {
+        try (Socket c = entrante) {
+            c.setSoTimeout(10000);
+            DataInputStream in =
+                    new DataInputStream(new BufferedInputStream(c.getInputStream()));
+            int magia = in.readInt();
+            if (magia == Protocolo.MAGIA_ORDEN) orden(c, in);
+            else if (magia == Protocolo.MAGIA) espejo(c, in);
+        } catch (IOException e) {
+            // El celu se desconectó.
+        } catch (RuntimeException e) {
+            // Llegó un dato inválido.
+        }
+    }
+
+    private boolean validar(String codigo) {
+        if (pin(this).equals(codigo)) return true;
+        synchronized (freno) {
+            esperar(2000); // frena los intentos repetidos, uno por vez
+        }
+        return false;
+    }
+
+    private static void responder(Socket c, int valor) throws IOException {
+        c.getOutputStream().write(valor);
         c.getOutputStream().flush();
+    }
+
+    /** Órdenes sobre el enlace que reproduce el propio tele. */
+    private void orden(Socket c, DataInputStream in) throws IOException {
+        String codigo = in.readUTF(), orden = in.readUTF(), argumento = in.readUTF();
+        Vista vista = Vista.leer(in);
+        if (!validar(codigo)) {
+            responder(c, 0);
+            return;
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            responder(c, 2);
+            return;
+        }
+        principal.post(() -> {
+            if (!activo) return;
+            if (orden.equals("abrir")) {
+                cerrarEspejo();
+                reproductor.abrir(argumento, vista);
+                return;
+            }
+            reproductor.ajustar(vista);
+            if (orden.equals("pausa")) reproductor.pausar();
+            else if (orden.equals("tocar")) reproductor.tocar();
+            else if (orden.equals("cerrar")) reproductor.cerrar();
+        });
+        responder(c, 1);
+    }
+
+    private void cerrarEspejo() {
+        Socket s = cliente;
+        if (s != null) {
+            try {
+                s.close();
+            } catch (IOException ignorado) {
+                // Ya estaba cerrado.
+            }
+        }
+        quitarVentana();
+    }
+
+    private void espejo(Socket c, DataInputStream in) throws IOException {
+        boolean valido = validar(in.readUTF());
+        responder(c, valido ? 1 : 0);
         if (!valido) return;
+        Socket anterior = cliente;
+        cliente = c;
+        if (anterior != null) anterior.close();
+        synchronized (turno) {
+            if (cliente != c) return;
+            try {
+                recibir(c, in);
+            } finally {
+                principal.post(() -> {
+                    quitarVentana();
+                    conectado = false;
+                    avisar();
+                });
+            }
+        }
+    }
+
+    private void recibir(Socket c, DataInputStream in) throws IOException {
         c.setSoTimeout(30000);
         principal.post(() -> {
+            reproductor.cerrar(); // el espejo reemplaza al enlace
             anchoVideo = altoVideo = 0;
             conectado = true;
             crearVentana();
