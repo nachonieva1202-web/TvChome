@@ -2,6 +2,7 @@ package com.tvchome.celu;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.projection.MediaProjectionManager;
@@ -49,12 +50,12 @@ public class MainActivity extends Activity {
         pin = campo("Código que muestra el tele", Ajustes.de(this).getString("pin", ""),
                 InputType.TYPE_CLASS_NUMBER);
         boton("Buscar tele", this::buscar);
-        boton = boton("", this::iniciarODetener);
+        boton = boton("", this::iniciar);
         boton("Botón flotante (minimizar app)", this::flotante);
         boton("Reproducir un enlace en el tele",
                 () -> startActivity(new Intent(this, EnlaceActivity.class)));
-        boton("Detener el video del enlace", () -> startActivity(
-                new Intent(this, EnlaceActivity.class).putExtra("detener", true)));
+        boton("Detener el video del enlace", this::detenerEnlace);
+        boton("Desconectar el celu del tele", this::desconectar);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
@@ -114,15 +115,28 @@ public class MainActivity extends Activity {
 
     private void actualizar() {
         boolean activo = CastService.activo();
-        boton.setText(activo ? "Desconectar el celu del tele" : "Iniciar transmisión");
+        boton.setText("Iniciar transmisión");
+        boton.setEnabled(!activo);
         estado.setText(activo ? "Transmitiendo" : "Sin transmitir");
     }
 
-    private void iniciarODetener() {
-        if (CastService.activo()) {
-            stopService(new Intent(this, CastService.class));
+    private void detenerEnlace() {
+        if (CastService.enlaceEnCelu()) stopService(new Intent(this, CastService.class));
+        getSystemService(NotificationManager.class).cancel(2);
+        Orden.enviar(this, "cerrar", "",
+                problema -> aviso(problema != null ? problema : "Video detenido en el tele"));
+    }
+
+    private void desconectar() {
+        if (!CastService.activo()) {
+            aviso("El celu no está conectado");
             return;
         }
+        stopService(new Intent(this, CastService.class));
+    }
+
+    private void iniciar() {
+        if (CastService.activo()) return;
         if (ip.getText().toString().trim().isEmpty() || pin.getText().toString().trim().isEmpty()) {
             aviso("Completa la IP y el código del tele");
             return;

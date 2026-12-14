@@ -14,6 +14,8 @@ final class Ajustes {
     static boolean flotanteEnTele(Context c) { return de(c).getBoolean("flotante", true); }
     static int ventana(Context c) { return de(c).getInt("ventana", 40); }
     static int completa(Context c) { return de(c).getInt("completa", 100); }
+    static int volumenEnlace(Context c) { return de(c).getInt("volumen_enlace", 80); }
+    static boolean muteEnlace(Context c) { return de(c).getBoolean("mute_enlace", false); }
     static boolean muteCelu(Context c) { return de(c).getBoolean("muteCelu", false); }
 
     /** Porcentaje cortado de cada borde: izquierda, arriba, derecha, abajo. */

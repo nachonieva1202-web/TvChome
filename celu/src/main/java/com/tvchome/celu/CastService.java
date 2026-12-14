@@ -364,8 +364,8 @@ public class CastService extends Service {
             d.writeInt(Ajustes.ventana(this));
             d.writeInt(Ajustes.completa(this));
             d.writeInt(Ajustes.posicion(this));
-            d.writeInt(Ajustes.volumen(this));
-            d.writeBoolean(Ajustes.mute(this));
+            d.writeInt(enlace == null ? Ajustes.volumen(this) : Ajustes.volumenEnlace(this));
+            d.writeBoolean(enlace == null ? Ajustes.mute(this) : Ajustes.muteEnlace(this));
             int[] bordes = Ajustes.recorte(this);
             if (enlace != null) {
                 for (int i = 0; i < 4; i++) {

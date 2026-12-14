@@ -3,6 +3,7 @@ package com.tvchome.celu;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.provider.Settings;
 import android.widget.Button;
@@ -101,6 +102,8 @@ final class Controles {
             CastService.aplicarAjustes();
         });
         caja.addView(altavoz);
+        volumenAltavoz(c, caja);
+        volumenEnlace(c, caja);
 
         TextView titulo = new TextView(c);
         titulo.setText("Orientación");
@@ -127,6 +130,37 @@ final class Controles {
         });
         caja.addView(grupo);
         return caja;
+    }
+
+    /** Volumen de lo que suena en el propio celu. */
+    static void volumenAltavoz(Context c, LinearLayout caja) {
+        AudioManager audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        int maximo = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        int actual = audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / maximo;
+        deslizador(c, caja, "Volumen del altavoz del celu", 0, 100, actual,
+                v -> audio.setStreamVolume(AudioManager.STREAM_MUSIC,
+                        Math.round(v * maximo / 100f), 0));
+    }
+
+    /** Volumen del enlace en el tele, aparte del sonido del celu. */
+    static void volumenEnlace(Context c, LinearLayout caja) {
+        deslizador(c, caja, "Volumen del enlace en el tele", 0, 100, Ajustes.volumenEnlace(c),
+                v -> {
+                    Ajustes.de(c).edit().putInt("volumen_enlace", v).apply();
+                    Orden.volumenDelEnlace(c);
+                });
+        CheckBox silencio = new CheckBox(c);
+        silencio.setText("Silenciar el enlace en el tele");
+        silencio.setChecked(Ajustes.muteEnlace(c));
+        silencio.setOnCheckedChangeListener((b, marcado) -> {
+            Ajustes.de(c).edit().putBoolean("mute_enlace", marcado).apply();
+            Orden.volumenDelEnlace(c);
+        });
+        caja.addView(silencio);
+
+        TextView nota = new TextView(c);
+        nota.setText("El volumen del canal se cambia con el control del tele.");
+        caja.addView(nota);
     }
 
     static void pedirPermisoFlotante(Context c) {

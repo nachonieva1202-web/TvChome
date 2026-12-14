@@ -20,24 +20,13 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.tvchome.comun.Protocolo;
 
-import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.Socket;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Manda un enlace al tele, que lo reproduce solo: el celu queda libre. */
 public class EnlaceActivity extends Activity {
     private static final Pattern ENLACE = Pattern.compile("https?://\\S+");
-    private static final ExecutorService RED = Executors.newSingleThreadExecutor();
-    private final AtomicBoolean ajustesEnEspera = new AtomicBoolean();
 
     private LinearLayout caja;
     private EditText enlace, ip, pin;
@@ -88,9 +77,8 @@ public class EnlaceActivity extends Activity {
                 Ajustes.ventana(this), v -> guardar("ventana", v));
         Controles.deslizador(this, caja, "Tamaño en pantalla completa", 30, 150,
                 Ajustes.completa(this), v -> guardar("completa", v));
-        Controles.deslizador(this, caja, "Volumen", 0, 100,
-                Ajustes.volumen(this), v -> guardar("volumen", v));
-        caja.addView(casilla("Silenciar en el tele", Ajustes.mute(this), "mute"));
+        Controles.volumenEnlace(this, caja);
+        Controles.volumenAltavoz(this, caja);
         caja.addView(casilla("Silenciar el altavoz del celu (al reproducir desde el celu)",
                 Ajustes.muteCelu(this), "muteCelu"));
 
@@ -107,12 +95,6 @@ public class EnlaceActivity extends Activity {
         scroll.addView(caja);
         setContentView(scroll);
         recibir(getIntent());
-
-        // Pedido desde la pantalla principal: detener y volver.
-        if (getIntent().getBooleanExtra("detener", false)) {
-            detenerEnlace();
-            finish();
-        }
     }
 
     private void detenerEnlace() {
@@ -242,64 +224,28 @@ public class EnlaceActivity extends Activity {
                 .putExtra("enlace", m.group()));
     }
 
-    /** Al arrastrar un control se junta todo en un solo envío con lo último. */
     private void enviarAjustes() {
-        if (ajustesEnEspera.getAndSet(true)) return;
-        enviar("ajustes", "");
-    }
-
-    private void enviar(String orden, String argumento) {
-        String destino = ip.getText().toString().trim();
-        String codigo = pin.getText().toString().trim();
-        if (destino.isEmpty() || codigo.isEmpty()) {
-            ajustesEnEspera.set(false);
-            aviso("Completa la IP y el código del tele");
-            return;
-        }
-        Ajustes.de(this).edit().putString("ip", destino).putString("pin", codigo).apply();
-        RED.execute(() -> {
-            if (orden.equals("ajustes")) ajustesEnEspera.set(false);
-            String problema = null;
-            try (Socket s = new Socket()) {
-                s.connect(new InetSocketAddress(destino, Protocolo.PUERTO), 4000);
-                s.setSoTimeout(6000);
-                s.getOutputStream().write(mensaje(codigo, orden, argumento));
-                s.getOutputStream().flush();
-                int respuesta = s.getInputStream().read();
-                if (respuesta == 2) problema = "Falta el permiso de ventana flotante en el tele";
-                else if (respuesta != 1) problema = "Código incorrecto o app del tele antigua";
-            } catch (IOException e) {
-                problema = "No se pudo conectar. Abre tvChome TV en el tele";
-            }
-            String resultado = problema;
-            runOnUiThread(() -> {
-                if (resultado != null) aviso(resultado);
-                else if (orden.equals("cerrar")) aviso("Video detenido en el tele");
-                else if (orden.equals("abrir")) {
-                    aviso("Enviado al tele");
-                    notificar();
-                }
-            });
+        guardarDestino();
+        Orden.enviarAjustes(this, problema -> {
+            if (problema != null) aviso(problema);
         });
     }
 
-    private byte[] mensaje(String codigo, String orden, String argumento) throws IOException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        DataOutputStream d = new DataOutputStream(bytes);
-        d.writeInt(Protocolo.MAGIA_ORDEN);
-        d.writeUTF(codigo);
-        d.writeUTF(orden);
-        d.writeUTF(argumento);
-        d.writeBoolean(Ajustes.flotanteEnTele(this));
-        d.writeInt(Ajustes.ventana(this));
-        d.writeInt(Ajustes.completa(this));
-        d.writeInt(Ajustes.posicion(this));
-        d.writeInt(Ajustes.volumen(this));
-        d.writeBoolean(Ajustes.mute(this));
-        for (int i = 0; i < 4; i++) {
-            d.writeInt(Ajustes.de(this).getInt("enlace_recorte" + i, 0));
-        }
-        return bytes.toByteArray();
+    private void guardarDestino() {
+        Ajustes.de(this).edit().putString("ip", ip.getText().toString().trim())
+                .putString("pin", pin.getText().toString().trim()).apply();
+    }
+
+    private void enviar(String orden, String argumento) {
+        guardarDestino();
+        Orden.enviar(this, orden, argumento, resultado -> {
+            if (resultado != null) aviso(resultado);
+            else if (orden.equals("cerrar")) aviso("Video detenido en el tele");
+            else if (orden.equals("abrir")) {
+                aviso("Enviado al tele");
+                notificar();
+            }
+        });
     }
 
     /** Acceso rápido a los controles mientras usas otras apps. */
