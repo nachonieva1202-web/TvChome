@@ -18,12 +18,16 @@ escribe como nombre `.github/workflows/compilar.yml` y pega el contenido de ese 
 ## 3. Usar
 1. Conecta celu y tele a la misma red Wi-Fi.
 2. Abre **tvChome TV** en el tele y toca **Permitir ventana flotante** (solo la primera vez).
-3. En el celu toca **Buscar tele**, pon el código y toca **Iniciar transmisión**.
-4. En el tele pulsa **Inicio** y abre YouTube, el cable u otra app: la pantalla del celu queda encima.
-5. Al salir de la app en el celu queda el botón flotante **TV** (necesita "Mostrar sobre otras apps").
-   Desde ahí eliges modo, posición, tamaño, volumen y silencio.
-6. **Recortar mirando la pantalla** pone un recuadro sobre lo que estás viendo: arrastra sus bordes
-   y el tele cambia al instante. Toca **Listo** para terminar.
+3. En el celu toca el engranaje de **Inicio** (**Tele y permisos**), pon la IP y el código del tele
+   (o usa **Buscar tele**) y toca **Guardar**.
+4. Toca el botón **Transmitir** del centro de la barra.
+5. En el tele pulsa **Inicio** y abre YouTube, el cable u otra app: la pantalla del celu queda encima.
+6. Al salir de la app en el celu queda el botón flotante (necesita "Mostrar sobre otras apps").
+
+La barra de abajo tiene **Pantalla** (ventana o completa, tamaño, posición, recorte, orientación),
+**Enlace** (directos y videos) y **Sonido** (volumen y silencio de cada audio).
+**Recortar mirando** pone un recuadro sobre lo que estás viendo: arrastra sus bordes y el tele
+cambia al instante. Toca **Listo** para terminar.
 
 ## Reproducir un enlace (el celu queda libre)
 En el celu abre el video, toca **Compartir > tvChome** y luego **Reproducir en el tele**.

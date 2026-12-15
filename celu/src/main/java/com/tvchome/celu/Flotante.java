@@ -4,7 +4,6 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
-import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -15,10 +14,9 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
-import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
 
 /** Burbuja, panel flotante y bloqueo de orientación. */
 final class Flotante {
@@ -31,7 +29,7 @@ final class Flotante {
 
     Flotante(Service s) {
         servicio = s;
-        tema = new ContextThemeWrapper(s, android.R.style.Theme_Material);
+        tema = new ContextThemeWrapper(s, R.style.App);
         wm = (WindowManager) s.getSystemService(Context.WINDOW_SERVICE);
     }
 
@@ -54,16 +52,17 @@ final class Flotante {
     void mostrar() {
         if (!Settings.canDrawOverlays(servicio)) return;
         ocultar();
-        TextView b = new TextView(tema);
-        b.setText("TV");
-        b.setTextColor(Color.WHITE);
-        b.setGravity(Gravity.CENTER);
+        FrameLayout b = new FrameLayout(tema);
         GradientDrawable circulo = new GradientDrawable();
         circulo.setShape(GradientDrawable.OVAL);
-        circulo.setColor(0xCC1565C0);
+        circulo.setColor(Ui.VERDE);
+        circulo.setStroke(dp(2), Ui.BLANCO);
         b.setBackground(circulo);
+        b.addView(Ui.icono(tema, R.drawable.ic_tv, Ui.BLANCO),
+                new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        b.setContentDescription("Abrir controles de tvChome");
 
-        WindowManager.LayoutParams p = params(dp(48), dp(48));
+        WindowManager.LayoutParams p = params(dp(52), dp(52));
         int margen = ViewConfiguration.get(servicio).getScaledTouchSlop();
         b.setOnTouchListener(new View.OnTouchListener() {
             private float inicioX, inicioY;
@@ -103,35 +102,50 @@ final class Flotante {
 
     private void abrirPanel() {
         ocultar();
-        LinearLayout caja = new LinearLayout(tema);
-        caja.setOrientation(LinearLayout.VERTICAL);
-        caja.setPadding(dp(16), dp(16), dp(16), dp(16));
-        caja.addView(Controles.crear(tema));
-        boton(caja, "Minimizar", this::mostrar);
-        boton(caja, "Pantalla completa", () -> {
-            ocultar();
-            servicio.startActivity(new Intent(servicio, MainActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        LinearLayout caja = Ui.columna(tema);
+        caja.setPadding(dp(16), dp(14), dp(16), dp(16));
+
+        LinearLayout titulo = Ui.fila(tema);
+        titulo.addView(Ui.texto(tema, "tvChome", 17, Ui.TINTA, true),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        titulo.addView(Ui.redondo(tema, R.drawable.ic_menos, Ui.SUAVE, Ui.OSCURO,
+                "Minimizar", this::mostrar));
+        caja.addView(titulo);
+
+        Bloques.modoYTamano(caja, () -> {
+            if (panel != null) abrirPanel();
         });
-        boton(caja, "Desconectar el celu del tele", servicio::stopSelf);
+        Bloques.posicion(caja);
+        Ui.deslizador(caja, "Volumen en el tele", 0, 100, Ajustes.volumen(tema),
+                v -> Bloques.guardar(tema, "volumen", v));
+        LinearLayout silencio = Ui.fila(tema);
+        silencio.addView(Ui.texto(tema, "Silenciar en el tele", 12, Ui.GRIS, false),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        silencio.addView(Ui.interruptor(tema, Ajustes.mute(tema),
+                m -> Bloques.guardar(tema, "mute", m)));
+        Ui.poner(caja, silencio, 4);
+
+        Ui.enFila(caja, 10,
+                Ui.boton(tema, Ui.LLENO, R.drawable.ic_recortar, "Recortar", this::recortar),
+                Ui.boton(tema, Ui.CLARO, R.drawable.ic_ampliar, "Abrir app", () -> {
+                    ocultar();
+                    servicio.startActivity(new Intent(servicio, MainActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                }));
+        Ui.poner(caja, Ui.boton(tema, Ui.PARAR, R.drawable.ic_desconectar,
+                "Desconectar el celu del tele", servicio::stopSelf), 8);
 
         ScrollView scroll = new ScrollView(tema);
-        scroll.setBackgroundColor(0xF0212121);
+        scroll.setBackground(Ui.fondo(tema, Ui.TARJETA, 22));
+        scroll.setClipToOutline(true);
         scroll.addView(caja);
         panel = scroll;
         WindowManager.LayoutParams p =
-                params(dp(280), WindowManager.LayoutParams.WRAP_CONTENT);
+                params(dp(300), WindowManager.LayoutParams.WRAP_CONTENT);
         p.gravity = Gravity.CENTER;
         p.x = 0;
         p.y = 0;
         wm.addView(scroll, p);
-    }
-
-    private void boton(LinearLayout caja, String texto, Runnable accion) {
-        Button b = new Button(tema);
-        b.setText(texto);
-        b.setOnClickListener(v -> accion.run());
-        caja.addView(b);
     }
 
     void ocultar() {

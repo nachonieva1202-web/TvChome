@@ -413,10 +413,11 @@ public class CastService extends Service {
         nm.createNotificationChannel(new NotificationChannel(
                 "transmision", "Transmisión", NotificationManager.IMPORTANCE_LOW));
         PendingIntent abrir = PendingIntent.getActivity(this, 0,
-                new Intent(this, enlace == null ? MainActivity.class : EnlaceActivity.class),
+                new Intent(this, MainActivity.class)
+                        .putExtra("ver", enlace == null ? "inicio" : "enlace"),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, "transmision")
-                .setSmallIcon(android.R.drawable.ic_menu_slideshow)
+                .setSmallIcon(R.drawable.ic_tv)
                 .setContentTitle("tvChome está transmitiendo")
                 .setContentText("Toca para abrir el panel")
                 .setContentIntent(abrir)

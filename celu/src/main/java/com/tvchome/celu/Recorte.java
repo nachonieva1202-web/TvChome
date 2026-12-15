@@ -9,7 +9,6 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -38,33 +37,24 @@ final class Recorte extends FrameLayout {
             guardar();
         }
 
-        barra = new LinearLayout(c);
-        barra.setOrientation(LinearLayout.VERTICAL);
-        barra.setBackgroundColor(0xE6212121);
-        int m = (int) (10 * d);
-        barra.setPadding(m, m, m, m);
-        boolean ventana = Ajustes.flotanteEnTele(c);
-        if (ventana) {
-            Controles.deslizador(c, barra, "Tamaño en el tele", 20, 100, Ajustes.ventana(c),
-                    v -> Controles.guardar(c, "ventana", v));
+        barra = Ui.columna(c);
+        barra.setBackground(Ui.fondo(c, Ui.TARJETA, 20));
+        int m = (int) (14 * d);
+        barra.setPadding(m, m / 2, m, m);
+        if (Ajustes.flotanteEnTele(c)) {
+            Ui.deslizador(barra, "Tamaño en el tele", 20, 100, Ajustes.ventana(c),
+                    v -> Bloques.guardar(c, "ventana", v));
         } else {
-            Controles.deslizador(c, barra, "Tamaño en el tele", 30, 150, Ajustes.completa(c),
-                    v -> Controles.guardar(c, "completa", v));
+            Ui.deslizador(barra, "Tamaño en el tele", 30, 150, Ajustes.completa(c),
+                    v -> Bloques.guardar(c, "completa", v));
         }
-        LinearLayout botones = new LinearLayout(c);
-        Button quitar = new Button(c);
-        quitar.setText("Quitar recorte");
-        quitar.setOnClickListener(v -> {
-            r = new int[4];
-            guardar();
-            alTerminar.run();
-        });
-        botones.addView(quitar, new LinearLayout.LayoutParams(0, -2, 1));
-        Button listo = new Button(c);
-        listo.setText("Listo");
-        listo.setOnClickListener(v -> alTerminar.run());
-        botones.addView(listo, new LinearLayout.LayoutParams(0, -2, 1));
-        barra.addView(botones);
+        Ui.enFila(barra, 10,
+                Ui.boton(c, Ui.CLARO, R.drawable.ic_deshacer, "Quitar recorte", () -> {
+                    r = new int[4];
+                    guardar();
+                    alTerminar.run();
+                }),
+                Ui.boton(c, Ui.LLENO, R.drawable.ic_listo, "Listo", alTerminar));
         addView(barra);
         ubicarBarra();
     }
@@ -116,7 +106,7 @@ final class Recorte extends FrameLayout {
         lienzo.drawRect(q.left - fuera, q.top - fuera, q.right + fuera, q.bottom + fuera, pincel);
 
         pincel.setStyle(Paint.Style.FILL);
-        pincel.setColor(0xFF2196F3);
+        pincel.setColor(0xFF8FBF66);
         float radio = 10 * d;
         for (float x : new float[]{q.left - radio, q.right + radio}) {
             for (float y : new float[]{q.top - radio, q.bottom + radio}) {
